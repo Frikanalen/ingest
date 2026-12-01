@@ -16,7 +16,7 @@ revision: 2
 #}
 ffmpeg -init_hw_device qsv=hw -filter_hw_device hw -i "{{ input_file }}" -y
     -nostats -progress pipe:1
-    -filter_complex "[0:v]{{ ladder.prepare() }},format=nv12,hwupload=extra_hw_frames=64,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]vpp_qsv=w={{ rung.width }}:h={{ rung.height }}[v{{ loop.index0 }}]{% endfor %}"
+    -filter_complex "[0:v]{{ ladder.prepare() }},format=nv12,hwupload=extra_hw_frames=64,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]vpp_qsv=w={{ rung.width }}:h={{ rung.height }},setdar=16/9[v{{ loop.index0 }}]{% endfor %}"
     {% for rung in rungs %}{% set i = loop.index0 %}
     -map "[v{{ i }}]"
     -c:v:{{ i }} {{ rung.codec }}_qsv{% if rung.codec == "h264" %} -profile:v:{{ i }} high{% endif %}

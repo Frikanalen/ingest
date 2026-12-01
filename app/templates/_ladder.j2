@@ -9,6 +9,17 @@
   app.media.ladder.padded_size mirrors this expression and must stay in step
   with it -- and made constant-rate at exactly the rate the segmentation was
   worked out from.
+
+  Every rung is then scaled to a size app.media.ladder rounds to even, which
+  is not exactly the padded frame's shape. The dash muxer refuses an
+  adaptation set whose representations disagree on display aspect ratio
+  ("Conflicting stream aspect ratios"); libswscale keeps the ratio by
+  adjusting each rung's pixel aspect, but vpp_qsv does not, so an 854x480
+  source (padded to 854x482, rungs 854x482 and 638x360) failed on QSV. Each
+  backend's template therefore ends every rung's scale with setdar=16/9: the
+  padded frame is 16:9 to within a rounding step, and every rung then
+  declares the same ratio. Not a revision bump: a ladder that was written at
+  all already had matching ratios.
 #}
 {% macro prepare() %}bwdif=mode=send_frame:parity=auto:deint=interlaced,pad=ceil(max(iw\,ih*16/9)/2)*2:ceil(max(ih\,iw*9/16)/2)*2:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={{ frame_rate }}{% endmacro %}
 {% macro split() %}split={{ rungs | length }}{% for rung in rungs %}[s{{ loop.index0 }}]{% endfor %}{% endmacro %}

@@ -5,7 +5,7 @@ revision: 2
 {% import "_ladder.j2" as ladder with context %}
 ffmpeg -init_hw_device cuda=cu -filter_hw_device cu -i "{{ input_file }}" -y
     -nostats -progress pipe:1
-    -filter_complex "[0:v]{{ ladder.prepare() }},format=nv12,hwupload,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]scale_cuda={{ rung.width }}:{{ rung.height }}[v{{ loop.index0 }}]{% endfor %}"
+    -filter_complex "[0:v]{{ ladder.prepare() }},format=nv12,hwupload,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]scale_cuda={{ rung.width }}:{{ rung.height }},setdar=16/9[v{{ loop.index0 }}]{% endfor %}"
     {% for rung in rungs %}{% set i = loop.index0 %}
     -map "[v{{ i }}]"
     -c:v:{{ i }} {{ rung.codec }}_nvenc{% if rung.codec == "h264" %} -profile:v:{{ i }} high{% endif %}
