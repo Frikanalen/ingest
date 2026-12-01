@@ -5,7 +5,7 @@ revision: 2
 {% import "_ladder.j2" as ladder with context %}
 ffmpeg -i "{{ input_file }}" -y
     -nostats -progress pipe:1
-    -filter_complex "[0:v]{{ ladder.prepare() }},format=yuv420p,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]scale={{ rung.width }}:{{ rung.height }}[v{{ loop.index0 }}]{% endfor %}"
+    -filter_complex "[0:v]{{ ladder.prepare() }},format=yuv420p,{{ ladder.split() }}{% for rung in rungs %};[s{{ loop.index0 }}]scale={{ rung.width }}:{{ rung.height }},setdar=16/9[v{{ loop.index0 }}]{% endfor %}"
     {% for rung in rungs %}{% set i = loop.index0 %}
     -map "[v{{ i }}]"
     {% if rung.codec == "av1" %}

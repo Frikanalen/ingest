@@ -149,6 +149,16 @@ def test_every_rung_is_scaled_to_its_exact_size(encoder):
 
 
 @every_encoder
+def test_every_rung_declares_the_same_display_aspect(encoder):
+    """Rungs rounded to even sizes disagree slightly on shape, and the dash
+    muxer refuses an adaptation set whose aspect ratios conflict (854x480
+    sources on QSV, 2026-11-25)."""
+    command = dash(encoder)
+
+    assert command.count(",setdar=16/9[v") == len(RUNGS), command
+
+
+@every_encoder
 def test_every_rung_is_capped(encoder):
     """DASH advertises a bandwidth per representation and players switch on it,
     so no rung may be left to a quality target alone."""
