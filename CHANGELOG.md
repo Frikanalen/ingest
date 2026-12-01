@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/Frikanalen/ingest/compare/v1.6.1...v1.6.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **dash:** give every rung the same display aspect so the muxer accepts it ([#90](https://github.com/Frikanalen/ingest/issues/90)) ([3db595b](https://github.com/Frikanalen/ingest/commit/3db595b5f68ecbce4e79d061248dc0c8e2ebd891))
+
 ## [1.6.1](https://github.com/Frikanalen/ingest/compare/v1.6.0...v1.6.1) (2026-12-01)
 
 
