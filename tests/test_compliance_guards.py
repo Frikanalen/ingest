@@ -16,13 +16,17 @@ import pytest
 from app.api.hooks.metadata import ComplianceError, MetadataExtractor
 from tests.get_git_root import get_git_root
 
+VIDEO = SimpleNamespace(codec_type="video", disposition=None)
+AUDIO = SimpleNamespace(codec_type="audio", disposition=None)
+COVER_ART = SimpleNamespace(codec_type="video", disposition=SimpleNamespace(attached_pic=1, still_image=0))
 
-def probing(**format_fields) -> MetadataExtractor:
-    """A MetadataExtractor whose probe reports exactly these format fields."""
+
+def probing(streams=(VIDEO, AUDIO), **format_fields) -> MetadataExtractor:
+    """A MetadataExtractor whose probe reports exactly these format fields and streams."""
     extractor = MetadataExtractor()
 
     async def do_probe(_upload_file: Path):
-        return SimpleNamespace(format=SimpleNamespace(**format_fields))
+        return SimpleNamespace(format=SimpleNamespace(**format_fields), streams=list(streams))
 
     extractor.do_probe = do_probe  # type: ignore[method-assign]
     return extractor
@@ -42,6 +46,15 @@ async def test_compliance_failures_keep_their_message(format_fields, message):
     with pytest.raises(ComplianceError) as failure:
         await probing(**format_fields).assert_compliance(Path("irrelevant.mp4"))
     assert str(failure.value) == message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("streams", [(AUDIO,), (COVER_ART, AUDIO)], ids=["audio-only", "audio-with-cover-art"])
+async def test_an_audio_only_file_is_not_compliant(streams):
+    """An mp3 with a cover picture is audio as far as broadcasting goes."""
+    with pytest.raises(ComplianceError) as failure:
+        await probing(streams, nb_streams=len(streams), duration="60.0").assert_compliance(Path("irrelevant.mp3"))
+    assert str(failure.value) == "File has no video stream"
 
 
 @pytest.mark.asyncio

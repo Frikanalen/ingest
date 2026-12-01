@@ -101,7 +101,23 @@ class MetadataExtractor:
             raise ComplianceError("File metadata does not contain duration")
         if float(metadata.format.duration) <= 5:
             raise ComplianceError("File duration must be greater than 5 seconds")
+        if not any(_is_moving_picture(stream) for stream in metadata.streams or []):
+            raise ComplianceError("File has no video stream")
         return metadata
+
+
+def _is_moving_picture(stream) -> bool:
+    """A video stream that is a programme, not a picture riding along with audio.
+
+    An mp3 or m4a with cover art probes as a "video" stream, flagged as an
+    attached picture. Such a file is audio-only as far as broadcasting goes,
+    and every derived format would be a still frame, so it is refused here
+    (user, 2026-12-01) rather than failing later in the thumbnail encoder.
+    """
+    if stream.codec_type != "video":
+        return False
+    disposition = stream.disposition
+    return not (disposition and (disposition.attached_pic or disposition.still_image))
 
 
 class ComplianceError(Exception):
