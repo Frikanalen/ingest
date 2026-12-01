@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/Frikanalen/ingest/compare/v1.6.0...v1.6.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* unguessable upload IDs, and authorize finishing and deleting uploads ([#88](https://github.com/Frikanalen/ingest/issues/88)) ([9fb6fcf](https://github.com/Frikanalen/ingest/commit/9fb6fcfcb381d80942d95bafb4006cdcaaca6415))
+
 ## [1.6.0](https://github.com/Frikanalen/ingest/compare/v1.5.0...v1.6.0) (2026-11-27)
 
 
