@@ -20,7 +20,7 @@ from tempfile import TemporaryDirectory
 
 from frikanalen_django_api_client.models import VideoFileVariantEnum
 
-from app.api.hooks.metadata import MetadataExtractor
+from app.api.hooks.metadata import MetadataExtractor, assert_has_picture
 from app.archive_store import ArchiveSession
 from app.converge.actions import Action, ProduceFormat, RefreshMetadata, RetirePreview, WriteHlsPlaylists
 from app.converge.chores import ORIGINAL_DIR, Plan
@@ -96,13 +96,20 @@ class Applier:
             # will read. A plan with no actions fetches nothing either, which
             # is the case where there may well be no original to fetch.
             if source is None and any(action.needs_source for action in plan.actions):
-                source = await self._fetch_source(plan.video_id, Path(scratch), measure=_needs_loudness(plan.actions))
+                source = await self._fetch_source(
+                    plan.video_id,
+                    Path(scratch),
+                    measure=_needs_loudness(plan.actions),
+                    require_picture=any(isinstance(action, ProduceFormat) for action in plan.actions),
+                )
 
             for action in plan.actions:
                 logger.info("video %s: %s", plan.video_id, action.describe())
                 await self._apply(action, plan.video_id, source, Path(scratch), on_progress)
 
-    async def _fetch_source(self, video_id: str, scratch: Path, measure: bool = True) -> SourceMedia:
+    async def _fetch_source(
+        self, video_id: str, scratch: Path, measure: bool = True, require_picture: bool = False
+    ) -> SourceMedia:
         """Bring the original down and learn everything the formats need from it.
 
         Read from the archive rather than from anything the plan carried, so
@@ -125,6 +132,14 @@ class Applier:
         await self.archive.get(files[0].path, local)
 
         metadata, report = await MetadataExtractor().probe_with_report(local)
+        # The same rule an upload is held to, for a plan that would build
+        # formats from this file. Archived originals predate the rule, and an
+        # audio-only one would otherwise get as far as the thumbnail or ladder
+        # encoder and fail there as a transcode error -- which reads as
+        # something to retry rather than something to refuse. A metadata-only
+        # plan still records what such a file is.
+        if require_picture:
+            assert_has_picture(metadata)
         source = SourceMedia.probed(video_id, local, metadata, probe_report=report)
         if measure and source.has_audio:
             source = replace(source, loudness=await measure_loudness(local))

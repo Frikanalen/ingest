@@ -56,6 +56,7 @@ if __name__ == "__main__":
 
 from frikanalen_django_api_client.models import IngestKindEnum, IngestStateEnum  # noqa: E402
 
+from app.api.hooks.metadata import ComplianceError  # noqa: E402
 from app.archive_store import ArchiveError, ArchiveStore  # noqa: E402
 from app.converge.apply import Applier, SourceUnavailable  # noqa: E402
 from app.converge.chores import DesiredState, plan  # noqa: E402
@@ -180,6 +181,8 @@ class Worker:
                 # an exception escaping past the DONE report.
                 await self.django_api.set_video_proper_import(video_id, True)
 
+        except ComplianceError as e:
+            await self._fail(reporter, IngestErrorCode.NOT_COMPLIANT, e)
         except TranscodeFailed as e:
             await self._fail(reporter, IngestErrorCode.TRANSCODE_FAILED, e)
         except (PublishFailed, SourceUnavailable, ArchiveError) as e:

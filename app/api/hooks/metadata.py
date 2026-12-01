@@ -101,7 +101,34 @@ class MetadataExtractor:
             raise ComplianceError("File metadata does not contain duration")
         if float(metadata.format.duration) <= 5:
             raise ComplianceError("File duration must be greater than 5 seconds")
+        assert_has_picture(metadata)
         return metadata
+
+
+#: Shown to the uploader as the NOT_COMPLIANT detail, like the rules above.
+NO_PICTURE = "File has no video stream; audio-only files are not accepted"
+
+
+def has_moving_picture(metadata: FfprobeOutput) -> bool:
+    """Whether the file carries video, not just a picture riding along.
+
+    An mp3 or m4a with cover art probes as a `video` stream too -- a single
+    PNG or JPEG flagged `attached_pic` -- so codec_type alone would wave a
+    podcast through, and the ladder would then fail on it much later.
+    """
+    for stream in metadata.streams or []:
+        if stream.codec_type != "video":
+            continue
+        if stream.disposition is not None and stream.disposition.attached_pic:
+            continue
+        return True
+    return False
+
+
+def assert_has_picture(metadata: FfprobeOutput) -> None:
+    """Refuse a source with nothing to put on air: Frikanalen is television."""
+    if not has_moving_picture(metadata):
+        raise ComplianceError(NO_PICTURE)
 
 
 class ComplianceError(Exception):

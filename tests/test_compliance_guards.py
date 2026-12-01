@@ -13,16 +13,20 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.api.hooks.metadata import ComplianceError, MetadataExtractor
+from app.api.hooks.metadata import NO_PICTURE, ComplianceError, MetadataExtractor
 from tests.get_git_root import get_git_root
 
+VIDEO = SimpleNamespace(codec_type="video", disposition=SimpleNamespace(attached_pic=0))
+AUDIO = SimpleNamespace(codec_type="audio", disposition=SimpleNamespace(attached_pic=0))
+COVER_ART = SimpleNamespace(codec_type="video", disposition=SimpleNamespace(attached_pic=1))
 
-def probing(**format_fields) -> MetadataExtractor:
-    """A MetadataExtractor whose probe reports exactly these format fields."""
+
+def probing(streams=(VIDEO,), **format_fields) -> MetadataExtractor:
+    """A MetadataExtractor whose probe reports exactly these format fields and streams."""
     extractor = MetadataExtractor()
 
     async def do_probe(_upload_file: Path):
-        return SimpleNamespace(format=SimpleNamespace(**format_fields))
+        return SimpleNamespace(format=SimpleNamespace(**format_fields), streams=list(streams))
 
     extractor.do_probe = do_probe  # type: ignore[method-assign]
     return extractor
@@ -42,6 +46,66 @@ async def test_compliance_failures_keep_their_message(format_fields, message):
     with pytest.raises(ComplianceError) as failure:
         await probing(**format_fields).assert_compliance(Path("irrelevant.mp4"))
     assert str(failure.value) == message
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "streams",
+    [
+        pytest.param((AUDIO,), id="audio only"),
+        pytest.param((AUDIO, COVER_ART), id="audio with cover art"),
+        pytest.param((), id="no streams listed"),
+    ],
+)
+async def test_audio_only_is_not_compliant(streams):
+    with pytest.raises(ComplianceError) as failure:
+        await probing(streams=streams, nb_streams=max(len(streams), 1), duration="60.0").assert_compliance(
+            Path("irrelevant.mp3")
+        )
+    assert str(failure.value) == NO_PICTURE
+
+
+@pytest.mark.asyncio
+async def test_video_with_cover_art_is_compliant():
+    """Cover art next to real video is harmless; only its absence is refused."""
+    await probing(streams=(VIDEO, AUDIO, COVER_ART), nb_streams=3, duration="60.0").assert_compliance(
+        Path("irrelevant.mp4")
+    )
+
+
+@pytest.mark.asyncio
+async def test_real_mp3_with_cover_art_is_not_compliant(tmp_path):
+    """The real probe on the shape that broke the backfill: mp3 plus a PNG cover."""
+    cover = tmp_path / "cover.png"
+    mp3 = tmp_path / "podcast.mp3"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=64x64",
+            "-frames:v",
+            "1",
+            str(cover),
+        ],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+            "-i", str(cover),
+            "-map", "0:a", "-map", "1:v", "-c:a", "libmp3lame", "-c:v", "png",
+            "-disposition:v", "attached_pic", str(mp3),
+        ],
+        check=True,
+    )  # fmt: skip
+    with pytest.raises(ComplianceError, match="audio-only"):
+        await MetadataExtractor().assert_compliance(mp3)
 
 
 @pytest.mark.asyncio
