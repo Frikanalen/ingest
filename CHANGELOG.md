@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.3](https://github.com/Frikanalen/ingest/compare/v1.6.2...v1.6.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* refuse audio-only originals ([#93](https://github.com/Frikanalen/ingest/issues/93)) ([4ae5a9f](https://github.com/Frikanalen/ingest/commit/4ae5a9ff6a3012e29db511a6757d7cf9230f891c))
+
 ## [1.6.2](https://github.com/Frikanalen/ingest/compare/v1.6.1...v1.6.2) (2026-12-01)
 
 
