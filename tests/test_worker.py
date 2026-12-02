@@ -8,6 +8,7 @@ many hours have gone into it.
 
 import asyncio
 import signal
+import subprocess
 from pathlib import PurePosixPath
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -131,6 +132,36 @@ async def test_work_that_is_needed_gets_done(worker, django_api, archive_root, c
     assert (archive_root / VIDEO_ID / "large_thumb" / "source.jpg").exists()
     assert (archive_root / VIDEO_ID / "dash" / "manifest.mpd").exists()
     assert reported_states(django_api)[-1] == IngestStateEnum.DONE
+
+
+@pytest.mark.asyncio
+async def test_an_audio_only_original_is_refused_not_transcoded(worker, django_api, archive_root, tmp_path):
+    """An archived mp3 with cover art predates the upload rule; backfill refuses it as not compliant."""
+    source = tmp_path / "podcast.mp3"
+    subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+            "-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1",
+            "-map", "0:a", "-map", "1:v", "-c:a", "libmp3lame", "-c:v", "png",
+            "-disposition:v", "attached_pic", str(source),
+        ],
+        check=True,
+    )  # fmt: skip
+    (archive_root / VIDEO_ID / "original").mkdir(parents=True)
+    (archive_root / VIDEO_ID / "original" / "podcast.mp3").write_bytes(source.read_bytes())
+
+    django_api.claim_ingest_job.side_effect = [job(), None]
+    django_api.get_files_for_video.return_value = files(
+        file_row(1, "original", f"{VIDEO_ID}/original/podcast.mp3", revision=0)
+    )
+
+    await worker.run_once()
+
+    [failure] = [c for c in django_api.report_ingest_state.await_args_list if c.args[1] == IngestStateEnum.FAILED]
+    assert failure.kwargs["error_code"] == str(IngestErrorCode.NOT_COMPLIANT)
+    assert not (archive_root / VIDEO_ID / "large_thumb").exists()
+    assert not (archive_root / VIDEO_ID / "dash").exists()
 
 
 @pytest.mark.asyncio
